@@ -198,7 +198,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <span style={{ color: 'var(--brand-title)' }}>{profile.name}</span>
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Type any meal and portion for instant AI calorie & macro tracking.
+            Type a meal or add a photo for instant AI calorie & macro tracking.
           </p>
         </div>
 

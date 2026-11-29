@@ -31,6 +31,11 @@ import {
   resolveClientGeminiApiKey,
   shouldUseClientGemini,
 } from './nutritionClient';
+import {
+  isAllowedMealPhotoMimeType,
+  stripDataUrlPrefix,
+  validateMealEstimateInput,
+} from './mealPhoto';
 import { createEmptyTrackerState, createSeedState } from '../data/seedData';
 
 const sampleMeals: MealEntry[] = [
@@ -432,6 +437,46 @@ test('isEditablePastDate allows only 1 day before today and locks older dates an
   assert.equal(isEditablePastDate('2026-11-27', today), false);
   assert.equal(isEditablePastDate('2026-11-30', '2026-12-01'), true);
   assert.equal(isEditablePastDate('2026-11-29', '2026-12-01'), false);
+});
+
+test('validateMealEstimateInput supports photo-only, photo+note, and rejects invalid mime or empty inputs', () => {
+  assert.equal(isAllowedMealPhotoMimeType('image/jpeg'), true);
+  assert.equal(isAllowedMealPhotoMimeType('image/png'), true);
+  assert.equal(isAllowedMealPhotoMimeType('image/webp'), true);
+  assert.equal(isAllowedMealPhotoMimeType('application/pdf'), false);
+
+  const stripped = stripDataUrlPrefix('data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==');
+  assert.equal(stripped.mimeType, 'image/png');
+  assert.equal(stripped.data, 'iVBORw0KGgoAAAANSUhEUg==');
+
+  assert.equal(validateMealEstimateInput({ query: '', image: null }).valid, false);
+
+  const photoOnly = validateMealEstimateInput({
+    query: '',
+    image: { mimeType: 'image/jpeg', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' },
+  });
+  assert.equal(photoOnly.valid, true);
+  assert.equal(photoOnly.normalizedImage?.mimeType, 'image/jpeg');
+  assert.equal(photoOnly.normalizedQuery, '');
+
+  const photoWithNote = validateMealEstimateInput({
+    query: '  only ate half  ',
+    image: {
+      mimeType: 'image/png',
+      data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+    },
+  });
+  assert.equal(photoWithNote.valid, true);
+  assert.equal(photoWithNote.normalizedQuery, 'only ate half');
+  assert.equal(photoWithNote.normalizedImage?.data, 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB');
+
+  assert.equal(
+    validateMealEstimateInput({
+      query: '',
+      image: { mimeType: 'image/svg+xml', data: 'PHN2Zz48L3N2Zz48c3ZnPg==' },
+    }).valid,
+    false
+  );
 });
 
 

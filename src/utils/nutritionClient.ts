@@ -2,6 +2,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { MealType } from '../types/tracker';
 import { loadStoredGeminiApiKey } from './storage';
 import { NormalizedAiMealItem, normalizeAiMealItems } from './trackerLogic';
+import { MealPhotoPayload, validateMealEstimateInput } from './mealPhoto';
 
 export interface NutritionEstimateResult {
   items: NormalizedAiMealItem[];
@@ -20,8 +21,9 @@ export class NutritionEstimateError extends Error {
 
 const NUTRITION_SYSTEM_INSTRUCTION =
   'You are a registered clinical dietitian and global culinary nutrition specialist (including Bosnian, Balkan, Mediterranean, Asian, Middle Eastern, Latin American, and everyday home-cooked meals). ' +
-  'Parse the user input into one or more distinct food/drink items matching the exact portion, weight (g/ml), count, or household measure specified. ' +
-  'If a dish contains multiple components mentioned together (e.g., "5 cevapi in half a somun with kajmak and a glass of jogurt"), split them into clear items or keep as one combined dish only when it is a single unified dish (e.g., "1 bowl of Begova corba"). ' +
+  'Parse the user input (text description, meal photograph, or both) into one or more distinct food/drink items matching the exact portion, weight (g/ml), count, or household measure specified or visually shown. ' +
+  'When analyzing a meal photo, carefully inspect every visible dish, side, sauce, topping, and beverage, and estimate realistic metric portions using visual scale cues (plates, bowls, glasses, utensils). If no food or drink is visible in the photo, return an empty items array. ' +
+  'If a dish contains multiple components mentioned or plated together (e.g., "5 cevapi in half a somun with kajmak and a glass of jogurt"), split them into clear items or keep as one combined dish only when it is a single unified dish (e.g., "1 bowl of Begova corba"). ' +
   'Use accurate USDA / European food composition values so calories closely align with 4*protein + 4*carbs + 9*fat. ' +
   'Always return clean, concise item names in Title Case, explicit metric-friendly portion descriptions (e.g. "1 bowl (~320 ml)", "2 slices (~180 g)"), integer kcal/protein/carbs/fat, and a brief 1-sentence helpful note on how the portion was estimated.';
 
@@ -126,7 +128,8 @@ export function getBuildTimeGeminiApiKey(): string | null {
 async function estimateNutritionDirect(
   query: string,
   mealType: MealType,
-  apiKey: string
+  apiKey: string,
+  image?: MealPhotoPayload | null
 ): Promise<NutritionEstimateResult> {
   const ai = new GoogleGenAI({ apiKey });
   const schemaConfig = {
@@ -134,7 +137,23 @@ async function estimateNutritionDirect(
     responseMimeType: 'application/json',
     responseSchema: NUTRITION_RESPONSE_SCHEMA,
   };
-  const promptContents = `Estimate realistic nutrition facts for this meal entry (default meal context: ${mealType}): "${query}"`;
+  const promptContents = image
+    ? {
+        parts: [
+          {
+            inlineData: {
+              mimeType: image.mimeType,
+              data: image.data,
+            },
+          },
+          {
+            text: query
+              ? `Analyze this meal photo along with the user's note ("${query}") and estimate realistic calories and macros for every visible food or drink item (default meal context: ${mealType}).`
+              : `Analyze this meal photo carefully. Identify every distinct visible food and drink item, estimate realistic portion sizes in metric units using visual cues, and calculate accurate calories and macros (default meal context: ${mealType}).`,
+          },
+        ],
+      }
+    : `Estimate realistic nutrition facts for this meal entry (default meal context: ${mealType}): "${query}"`;
 
   try {
     let response;
@@ -227,21 +246,20 @@ async function estimateNutritionDirect(
 
 export async function estimateNutrition(
   query: string,
-  mealType: MealType
+  mealType: MealType,
+  image?: MealPhotoPayload | null
 ): Promise<NutritionEstimateResult> {
-  const trimmed = query.trim();
-  if (trimmed.length < 2) {
+  const validation = validateMealEstimateInput({ query, image });
+  if (!validation.valid) {
     throw new NutritionEstimateError(
-      'Please describe a meal and portion (for example, "2 slices of burek sa sirom").',
+      validation.error ??
+        'Please describe a meal and portion or upload a meal photo.',
       'INVALID_INPUT'
     );
   }
-  if (trimmed.length > 400) {
-    throw new NutritionEstimateError(
-      'Please keep your meal description under 400 characters.',
-      'INVALID_INPUT'
-    );
-  }
+
+  const trimmed = validation.normalizedQuery;
+  const normalizedImage = validation.normalizedImage;
 
   const envKey = getBuildTimeGeminiApiKey();
   const storedKey = loadStoredGeminiApiKey();
@@ -255,7 +273,7 @@ export async function estimateNutrition(
         'MISSING_KEY'
       );
     }
-    return estimateNutritionDirect(trimmed, mealType, clientApiKey);
+    return estimateNutritionDirect(trimmed, mealType, clientApiKey, normalizedImage);
   }
 
   // Full-stack mode (AI Studio / Express server proxy)
@@ -264,7 +282,11 @@ export async function estimateNutrition(
     response = await fetch('/api/nutrition/estimate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: trimmed, mealType }),
+      body: JSON.stringify({
+        query: trimmed,
+        mealType,
+        ...(normalizedImage ? { image: normalizedImage } : {}),
+      }),
     });
   } catch {
     throw new NutritionEstimateError(

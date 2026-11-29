@@ -29,22 +29,66 @@ function createGeminiClient(): GoogleGenAI | null {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '8mb' }));
+
+  const ALLOWED_MEAL_PHOTO_MIMES = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/heic',
+    'image/heif',
+  ]);
+  const MAX_MEAL_PHOTO_BASE64_LEN = 6 * 1024 * 1024;
 
   app.post('/api/nutrition/estimate', async (req, res) => {
     const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
     const mealTypeHint =
       typeof req.body?.mealType === 'string' ? req.body.mealType.trim() : 'lunch';
 
-    if (!query || query.length < 2) {
+    if (query.length > 400) {
       return res.status(400).json({
-        error: 'Please describe a meal and portion (for example, "2 slices of burek sa sirom").',
+        code: 'INVALID_REQUEST',
+        error: 'Please keep your meal description under 400 characters.',
       });
     }
 
-    if (query.length > 400) {
+    let normalizedImage: { mimeType: string; data: string } | null = null;
+    if (req.body?.image && typeof req.body.image === 'object') {
+      const rawMime =
+        typeof req.body.image.mimeType === 'string'
+          ? req.body.image.mimeType.trim().toLowerCase()
+          : '';
+      const rawData =
+        typeof req.body.image.data === 'string'
+          ? req.body.image.data.trim().replace(/^data:[^;,]+;base64,/i, '').replace(/\s+/g, '')
+          : '';
+
+      if (!ALLOWED_MEAL_PHOTO_MIMES.has(rawMime)) {
+        return res.status(400).json({
+          code: 'INVALID_IMAGE',
+          error: 'Please upload a JPG, PNG, or WebP meal photo.',
+        });
+      }
+      if (!rawData || rawData.length < 16) {
+        return res.status(400).json({
+          code: 'INVALID_IMAGE',
+          error: 'That photo appears empty. Please choose another meal photo.',
+        });
+      }
+      if (rawData.length > MAX_MEAL_PHOTO_BASE64_LEN) {
+        return res.status(400).json({
+          code: 'IMAGE_TOO_LARGE',
+          error: 'That photo is too large. Please try a smaller image.',
+        });
+      }
+      normalizedImage = { mimeType: rawMime, data: rawData };
+    }
+
+    if (!normalizedImage && query.length < 2) {
       return res.status(400).json({
-        error: 'Please keep your meal description under 400 characters.',
+        code: 'INVALID_REQUEST',
+        error:
+          'Please describe a meal and portion or upload a meal photo (for example, "2 slices of burek sa sirom").',
       });
     }
 
@@ -60,8 +104,9 @@ async function startServer() {
       const schemaConfig = {
         systemInstruction:
           'You are a registered clinical dietitian and global culinary nutrition specialist (including Bosnian, Balkan, Mediterranean, Asian, Middle Eastern, Latin American, and everyday home-cooked meals). ' +
-          'Parse the user input into one or more distinct food/drink items matching the exact portion, weight (g/ml), count, or household measure specified. ' +
-          'If a dish contains multiple components mentioned together (e.g., "5 cevapi in half a somun with kajmak and a glass of jogurt"), split them into clear items or keep as one combined dish only when it is a single unified dish (e.g., "1 bowl of Begova corba"). ' +
+          'Parse the user input (text description, meal photograph, or both) into one or more distinct food/drink items matching the exact portion, weight (g/ml), count, or household measure specified or visually shown. ' +
+          'When analyzing a meal photo, carefully inspect every visible dish, side, sauce, topping, and beverage, and estimate realistic metric portions using visual scale cues (plates, bowls, glasses, utensils). If no food or drink is visible in the photo, return an empty items array. ' +
+          'If a dish contains multiple components mentioned or plated together (e.g., "5 cevapi in half a somun with kajmak and a glass of jogurt"), split them into clear items or keep as one combined dish only when it is a single unified dish (e.g., "1 bowl of Begova corba"). ' +
           'Use accurate USDA / European food composition values so calories closely align with 4*protein + 4*carbs + 9*fat. ' +
           'Always return clean, concise item names in Title Case, explicit metric-friendly portion descriptions (e.g. "1 bowl (~320 ml)", "2 slices (~180 g)"), integer kcal/protein/carbs/fat, and a brief 1-sentence helpful note on how the portion was estimated.',
         responseMimeType: 'application/json',
@@ -115,7 +160,23 @@ async function startServer() {
         },
       };
 
-      const promptContents = `Estimate realistic nutrition facts for this meal entry (default meal context: ${mealTypeHint}): "${query}"`;
+      const promptContents = normalizedImage
+        ? {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: normalizedImage.mimeType,
+                  data: normalizedImage.data,
+                },
+              },
+              {
+                text: query
+                  ? `Analyze this meal photo along with the user's note ("${query}") and estimate realistic calories and macros for every visible food or drink item (default meal context: ${mealTypeHint}).`
+                  : `Analyze this meal photo carefully. Identify every distinct visible food and drink item, estimate realistic portion sizes in metric units using visual cues, and calculate accurate calories and macros (default meal context: ${mealTypeHint}).`,
+              },
+            ],
+          }
+        : `Estimate realistic nutrition facts for this meal entry (default meal context: ${mealTypeHint}): "${query}"`;
 
       let response;
       try {
