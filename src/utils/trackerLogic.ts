@@ -616,17 +616,43 @@ export function validateTreadmillInput(input: {
 }
 
 export function validateNormalWalkInput(input: {
-  timeMin: string;
+  timeMin?: string;
+  steps?: string;
+  metric?: 'time' | 'steps';
   pace: WalkPace;
-}): { valid: boolean; error?: string; parsed?: { timeMin: number; pace: WalkPace } } {
-  const timeMin = Number(input.timeMin);
-  if (!input.timeMin.trim() || Number.isNaN(timeMin) || timeMin < 1 || timeMin > 360) {
+}): {
+  valid: boolean;
+  error?: string;
+  parsed?: { metric: 'time' | 'steps'; timeMin?: number; steps?: number; pace: WalkPace };
+} {
+  const pace: WalkPace = input.pace === 'brisk' ? 'brisk' : 'normal';
+  const metric: 'time' | 'steps' = input.metric === 'steps' ? 'steps' : 'time';
+
+  if (metric === 'steps') {
+    const rawSteps = (input.steps ?? '').trim();
+    const steps = Number(rawSteps);
+    if (!rawSteps || Number.isNaN(steps) || steps < 50 || steps > 100000) {
+      return { valid: false, error: 'Enter a step count between 50 and 100,000 steps.' };
+    }
+    return {
+      valid: true,
+      parsed: {
+        metric: 'steps',
+        steps: Math.round(steps),
+        pace,
+      },
+    };
+  }
+
+  const rawTime = (input.timeMin ?? '').trim();
+  const timeMin = Number(rawTime);
+  if (!rawTime || Number.isNaN(timeMin) || timeMin < 1 || timeMin > 360) {
     return { valid: false, error: 'Enter walking time between 1 and 360 minutes.' };
   }
-  const pace: WalkPace = input.pace === 'brisk' ? 'brisk' : 'normal';
   return {
     valid: true,
     parsed: {
+      metric: 'time',
       timeMin: Math.round(timeMin * 10) / 10,
       pace,
     },

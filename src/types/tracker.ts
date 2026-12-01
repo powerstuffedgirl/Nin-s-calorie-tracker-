@@ -32,6 +32,7 @@ export interface WorkoutEntry {
   speedKmh?: number;
   distanceKm?: number;
   pace?: WalkPace;
+  steps?: number;
   sets?: number;
   reps?: number;
   weightKg?: number;

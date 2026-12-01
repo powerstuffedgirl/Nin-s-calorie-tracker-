@@ -57,6 +57,7 @@ interface RecentAiWorkoutLog {
 }
 
 const WALK_DURATION_PRESETS = [15, 30, 45, 60];
+const WALK_STEPS_PRESETS = [2000, 5000, 8000, 10000];
 
 export const WorkoutPage: React.FC<WorkoutPageProps> = ({
   selectedDate,
@@ -100,7 +101,9 @@ export const WorkoutPage: React.FC<WorkoutPageProps> = ({
   const [treadmillDistance, setTreadmillDistance] = useState('2.75');
   const [distanceManuallyEdited, setDistanceManuallyEdited] = useState(false);
 
+  const [normalWalkMetric, setNormalWalkMetric] = useState<'time' | 'steps'>('time');
   const [normalWalkTime, setNormalWalkTime] = useState('30');
+  const [normalWalkSteps, setNormalWalkSteps] = useState('5000');
   const [walkPace, setWalkPace] = useState<WalkPace>('normal');
 
   const [walkLoading, setWalkLoading] = useState(false);
@@ -309,37 +312,52 @@ export const WorkoutPage: React.FC<WorkoutPageProps> = ({
       return;
     }
 
-    // Normal walking mode
+    // Normal walking mode (by time or directly by steps)
     const res = validateNormalWalkInput({
+      metric: normalWalkMetric,
       timeMin: normalWalkTime,
+      steps: normalWalkSteps,
       pace: walkPace,
     });
     if (!res.valid || !res.parsed) {
-      setWalkError(res.error ?? 'Please enter walking time in minutes.');
+      setWalkError(
+        res.error ??
+          (normalWalkMetric === 'steps'
+            ? 'Please enter the number of steps.'
+            : 'Please enter walking time in minutes.')
+      );
       setWalkErrorCode('INVALID_INPUT');
       return;
     }
 
-    const { timeMin, pace } = res.parsed;
+    const { metric, timeMin, steps, pace } = res.parsed;
     setWalkLoading(true);
     try {
       const aiResult = await estimateWorkoutBurn({
         kind: 'walking',
         userWeightKg: profile.currentWeightKg,
-        timeMin,
+        ...(metric === 'steps' ? { steps } : { timeMin }),
         pace,
       });
       const entryName = pace === 'brisk' ? 'Brisk Walk' : 'Normal Walk';
-      const details = `${timeMin} min · ${pace === 'brisk' ? 'Brisk walk' : 'Normal pace'}`;
+      const paceText = pace === 'brisk' ? 'Brisk walk' : 'Normal pace';
+      const details =
+        metric === 'steps' && steps
+          ? `${steps.toLocaleString('en-US')} steps · ${paceText}`
+          : `${timeMin} min · ${paceText}`;
       const createdId = onAddWorkout({
         kind: 'walking',
         name: entryName,
         caloriesBurned: aiResult.caloriesBurned,
-        durationMin: Math.round(timeMin),
+        durationMin:
+          metric === 'steps'
+            ? aiResult.estimatedDurationMin
+            : Math.round(timeMin ?? aiResult.estimatedDurationMin),
         details,
         aiNote: aiResult.note,
         aiEstimated: true,
         pace,
+        ...(metric === 'steps' && steps ? { steps } : {}),
       });
       setLastWalkLog({
         id: createdId,
@@ -806,54 +824,155 @@ export const WorkoutPage: React.FC<WorkoutPageProps> = ({
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 items-start">
                   <div className="sm:col-span-5">
-                    <label
-                      htmlFor="normal-walk-time"
-                      className="mb-1.5 block text-xs font-semibold"
-                      style={{ color: 'var(--ink-secondary)' }}
-                    >
-                      Walking time (min)
-                    </label>
-                    <input
-                      id="normal-walk-time"
-                      type="number"
-                      step="1"
-                      min="1"
-                      max="360"
-                      value={normalWalkTime}
-                      onChange={(e) => {
-                        setNormalWalkTime(e.target.value);
-                        if (walkError) setWalkError(null);
-                      }}
-                      disabled={walkLoading}
-                      placeholder="30"
-                      className="font-tabular glass-block w-full min-h-[44px] rounded-xl px-3.5 py-2 text-sm outline-none focus:border-current"
-                      style={{ color: 'var(--ink-primary)' }}
-                    />
-                    <div className="mt-2 grid grid-cols-4 gap-1.5">
-                      {WALK_DURATION_PRESETS.map((mins) => (
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={normalWalkMetric === 'steps' ? 'normal-walk-steps' : 'normal-walk-time'}
+                        className="text-xs font-semibold"
+                        style={{ color: 'var(--ink-secondary)' }}
+                      >
+                        {normalWalkMetric === 'steps' ? 'Number of steps' : 'Walking time (min)'}
+                      </label>
+                      <div
+                        role="tablist"
+                        aria-label="Normal walking input unit"
+                        className="glass-block inline-flex items-center gap-0.5 rounded-lg p-0.5"
+                      >
                         <button
-                          key={mins}
                           type="button"
+                          role="tab"
+                          aria-selected={normalWalkMetric === 'time'}
                           onClick={() => {
-                            setNormalWalkTime(String(mins));
+                            setNormalWalkMetric('time');
                             if (walkError) setWalkError(null);
                           }}
-                          className={`font-tabular min-h-[32px] rounded-lg px-1.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                            normalWalkTime === String(mins)
+                          className={`min-h-[26px] rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                            normalWalkMetric === 'time'
                               ? 'glass-block-active'
-                              : 'glass-block hover:bg-white/60 dark:hover:bg-white/10'
+                              : 'hover:bg-white/50 dark:hover:bg-white/10'
                           }`}
                           style={{
                             color:
-                              normalWalkTime === String(mins)
+                              normalWalkMetric === 'time'
                                 ? 'var(--accent-primary)'
-                                : 'var(--ink-secondary)',
+                                : 'var(--ink-muted)',
                           }}
                         >
-                          {mins}m
+                          Time
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={normalWalkMetric === 'steps'}
+                          onClick={() => {
+                            setNormalWalkMetric('steps');
+                            if (walkError) setWalkError(null);
+                          }}
+                          className={`min-h-[26px] rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                            normalWalkMetric === 'steps'
+                              ? 'glass-block-active'
+                              : 'hover:bg-white/50 dark:hover:bg-white/10'
+                          }`}
+                          style={{
+                            color:
+                              normalWalkMetric === 'steps'
+                                ? 'var(--accent-primary)'
+                                : 'var(--ink-muted)',
+                          }}
+                        >
+                          Steps
+                        </button>
+                      </div>
                     </div>
+
+                    {normalWalkMetric === 'steps' ? (
+                      <>
+                        <input
+                          id="normal-walk-steps"
+                          type="number"
+                          step="100"
+                          min="50"
+                          max="100000"
+                          value={normalWalkSteps}
+                          onChange={(e) => {
+                            setNormalWalkSteps(e.target.value);
+                            if (walkError) setWalkError(null);
+                          }}
+                          disabled={walkLoading}
+                          placeholder="5000"
+                          className="font-tabular glass-block w-full min-h-[44px] rounded-xl px-3.5 py-2 text-sm outline-none focus:border-current"
+                          style={{ color: 'var(--ink-primary)' }}
+                        />
+                        <div className="mt-2 grid grid-cols-4 gap-1.5">
+                          {WALK_STEPS_PRESETS.map((stepCount) => (
+                            <button
+                              key={stepCount}
+                              type="button"
+                              onClick={() => {
+                                setNormalWalkSteps(String(stepCount));
+                                if (walkError) setWalkError(null);
+                              }}
+                              className={`font-tabular min-h-[32px] rounded-lg px-1.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                normalWalkSteps === String(stepCount)
+                                  ? 'glass-block-active'
+                                  : 'glass-block hover:bg-white/60 dark:hover:bg-white/10'
+                              }`}
+                              style={{
+                                color:
+                                  normalWalkSteps === String(stepCount)
+                                    ? 'var(--accent-primary)'
+                                    : 'var(--ink-secondary)',
+                              }}
+                            >
+                              {stepCount / 1000}k
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          id="normal-walk-time"
+                          type="number"
+                          step="1"
+                          min="1"
+                          max="360"
+                          value={normalWalkTime}
+                          onChange={(e) => {
+                            setNormalWalkTime(e.target.value);
+                            if (walkError) setWalkError(null);
+                          }}
+                          disabled={walkLoading}
+                          placeholder="30"
+                          className="font-tabular glass-block w-full min-h-[44px] rounded-xl px-3.5 py-2 text-sm outline-none focus:border-current"
+                          style={{ color: 'var(--ink-primary)' }}
+                        />
+                        <div className="mt-2 grid grid-cols-4 gap-1.5">
+                          {WALK_DURATION_PRESETS.map((mins) => (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() => {
+                                setNormalWalkTime(String(mins));
+                                if (walkError) setWalkError(null);
+                              }}
+                              className={`font-tabular min-h-[32px] rounded-lg px-1.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                normalWalkTime === String(mins)
+                                  ? 'glass-block-active'
+                                  : 'glass-block hover:bg-white/60 dark:hover:bg-white/10'
+                              }`}
+                              style={{
+                                color:
+                                  normalWalkTime === String(mins)
+                                    ? 'var(--accent-primary)'
+                                    : 'var(--ink-secondary)',
+                              }}
+                            >
+                              {mins}m
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {/* Pace Toggle: Normal Pace vs Brisk Walk */}
@@ -939,7 +1058,9 @@ export const WorkoutPage: React.FC<WorkoutPageProps> = ({
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
                       {walkMode === 'treadmill'
                         ? 'Calculate Treadmill Burn'
-                        : 'Calculate Walking Burn'}
+                        : normalWalkMetric === 'steps'
+                          ? 'Calculate Steps Burn'
+                          : 'Calculate Walking Burn'}
                     </>
                   )}
                 </button>

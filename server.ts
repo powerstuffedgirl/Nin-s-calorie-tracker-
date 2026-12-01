@@ -304,15 +304,31 @@ async function startServer() {
       }
       workoutSummary = `Treadmill session: duration ${timeMin} minutes, speed ${speedKmh} km/h, distance ${distanceKm} km.`;
     } else if (kind === 'walking') {
-      const timeMin = Number(req.body?.timeMin);
-      const pace = req.body?.pace === 'brisk' ? 'brisk walk (~5.8-6.4 km/h)' : 'normal pace walk (~4.2-4.8 km/h)';
-      if (Number.isNaN(timeMin) || timeMin < 1 || timeMin > 360) {
-        return res.status(400).json({
-          code: 'INVALID_REQUEST',
-          error: 'Please provide a valid walking duration in minutes.',
-        });
+      const pace =
+        req.body?.pace === 'brisk'
+          ? 'brisk walk (~5.8-6.4 km/h)'
+          : 'normal pace walk (~4.2-4.8 km/h)';
+      const hasSteps =
+        req.body?.steps !== undefined && req.body?.steps !== null && req.body?.steps !== '';
+      if (hasSteps) {
+        const steps = Math.round(Number(req.body?.steps));
+        if (Number.isNaN(steps) || steps < 50 || steps > 100000) {
+          return res.status(400).json({
+            code: 'INVALID_REQUEST',
+            error: 'Please provide a valid step count between 50 and 100,000 steps.',
+          });
+        }
+        workoutSummary = `Outdoor/indoor walking session: ${steps.toLocaleString('en-US')} steps at a ${pace}.`;
+      } else {
+        const timeMin = Number(req.body?.timeMin);
+        if (Number.isNaN(timeMin) || timeMin < 1 || timeMin > 360) {
+          return res.status(400).json({
+            code: 'INVALID_REQUEST',
+            error: 'Please provide a valid walking duration in minutes or step count.',
+          });
+        }
+        workoutSummary = `Outdoor/indoor walking session: ${timeMin} minutes at a ${pace}.`;
       }
-      workoutSummary = `Outdoor/indoor walking session: ${timeMin} minutes at a ${pace}.`;
     } else {
       const exerciseName =
         typeof req.body?.exerciseName === 'string' ? req.body.exerciseName.trim() : '';

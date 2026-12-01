@@ -357,6 +357,13 @@ test('validateTreadmillInput and validateNormalWalkInput validate metrics and au
   assert.equal(walkOk.valid, true);
   assert.equal(walkOk.parsed?.pace, 'brisk');
   assert.equal(validateNormalWalkInput({ timeMin: '0', pace: 'normal' }).valid, false);
+
+  const stepsOk = validateNormalWalkInput({ metric: 'steps', steps: '7500', pace: 'normal' });
+  assert.equal(stepsOk.valid, true);
+  assert.equal(stepsOk.parsed?.metric, 'steps');
+  assert.equal(stepsOk.parsed?.steps, 7500);
+  assert.equal(validateNormalWalkInput({ metric: 'steps', steps: '10', pace: 'normal' }).valid, false);
+  assert.equal(validateNormalWalkInput({ metric: 'steps', steps: '', pace: 'brisk' }).valid, false);
 });
 
 test('validateExerciseInput supports weighted strength exercises and timed holds like Plank', () => {

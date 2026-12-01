@@ -18,6 +18,7 @@ export interface WorkoutEstimateRequest {
   speedKmh?: number;
   distanceKm?: number;
   pace?: WalkPace;
+  steps?: number;
   exerciseName?: string;
   trackingMode?: ExerciseTrackingMode;
   sets?: number;
@@ -75,6 +76,9 @@ function buildWorkoutPromptSummary(req: WorkoutEstimateRequest): string {
       req.pace === 'brisk'
         ? 'brisk walk (~5.8-6.4 km/h)'
         : 'normal pace walk (~4.2-4.8 km/h)';
+    if (typeof req.steps === 'number' && req.steps > 0) {
+      return `Outdoor/indoor walking session: ${Math.round(req.steps).toLocaleString('en-US')} steps at a ${paceLabel}.`;
+    }
     return `Outdoor/indoor walking session: ${req.timeMin} minutes at a ${paceLabel}.`;
   }
   const parts: string[] = [`Exercise: ${req.exerciseName} (${req.trackingMode ?? 'reps'})`];
