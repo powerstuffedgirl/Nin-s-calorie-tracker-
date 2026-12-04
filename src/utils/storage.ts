@@ -17,7 +17,8 @@ export function loadAppState(): AppState {
         parsed.theme === 'unicorn' ||
         parsed.theme === 'thunder' ||
         parsed.theme === 'soup' ||
-        parsed.theme === 'copper'
+        parsed.theme === 'copper' ||
+        parsed.theme === 'frost'
           ? parsed.theme
           : fallback.theme,
       darkMode:

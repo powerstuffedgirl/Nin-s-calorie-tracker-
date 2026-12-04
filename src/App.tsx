@@ -52,6 +52,7 @@ const THEME_META_COLORS: Record<ThemeId, { light: string; dark: string }> = {
   thunder: { light: '#fef4b0', dark: '#151209' },
   soup: { light: '#ffd6da', dark: '#1a0c0e' },
   copper: { light: '#f4cfb4', dark: '#170e0a' },
+  frost: { light: '#e9f0f7', dark: '#0b1118' },
 };
 
 function getCurrentTimeHHMM(): string {
@@ -495,8 +496,8 @@ export default function App() {
         }}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
-          {/* Zone 1: Brand with running/orbiting unicorn around "Nin" */}
-          <OrbitingUnicornBrand onClick={() => setActivePage('home')} />
+          {/* Zone 1: Brand wordmark with orbiting unicorn (or Laurel + sprout on Frost White theme) */}
+          <OrbitingUnicornBrand theme={state.theme} onClick={() => setActivePage('home')} />
 
           {/* Zone 2: 4 clean single-line navigation links */}
           <nav

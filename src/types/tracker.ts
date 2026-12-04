@@ -1,4 +1,4 @@
-export type ThemeId = 'unicorn' | 'thunder' | 'soup' | 'copper';
+export type ThemeId = 'unicorn' | 'thunder' | 'soup' | 'copper' | 'frost';
 
 export type PageId = 'home' | 'water' | 'workout' | 'stats' | 'profile';
 

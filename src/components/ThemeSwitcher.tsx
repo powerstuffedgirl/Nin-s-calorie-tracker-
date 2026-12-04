@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, CloudLightning, Moon, Shirt, Sparkles, Sun, UtensilsCrossed } from 'lucide-react';
+import { ChevronDown, CloudLightning, Moon, Shirt, Snowflake, Sparkles, Sun, UtensilsCrossed } from 'lucide-react';
 import { ThemeId } from '../types/tracker';
 
 interface ThemeSwitcherProps {
@@ -38,6 +38,12 @@ const THEMES: {
     label: 'Cozy Knits & Copper theme',
     swatch: 'linear-gradient(135deg, #f6c4a0, #c8764b)',
     icon: Shirt,
+  },
+  {
+    id: 'frost',
+    label: 'Frost White & Snowflakes theme',
+    swatch: 'linear-gradient(135deg, #ffffff 0%, #e0f2fe 55%, #cbd5e1 100%)',
+    icon: Snowflake,
   },
 ];
 

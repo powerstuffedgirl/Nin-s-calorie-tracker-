@@ -330,6 +330,134 @@ function CrayonWinterCapSvg({ className }: { className?: string }) {
   );
 }
 
+function CrayonSnowflakeCrystalSvg({
+  className,
+  stroke = '#64748b',
+  accent = '#0284c7',
+}: {
+  className?: string;
+  stroke?: string;
+  accent?: string;
+}) {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" className={className} aria-hidden="true">
+      <g strokeLinecap="round" strokeLinejoin="round">
+        {/* Soft frosted hexagonal aura */}
+        <polygon
+          points="60,34 82,47 82,73 60,86 38,73 38,47"
+          fill="#e0f2fe"
+          fillOpacity="0.45"
+          stroke={accent}
+          strokeWidth="1.8"
+          opacity="0.78"
+        />
+        {/* 6 main crystalline arms + dual chevrons */}
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <g key={angle} transform={`rotate(${angle} 60 60)`}>
+            <line x1="60" y1="60" x2="60" y2="12" stroke={stroke} strokeWidth="2.5" />
+            <path d="M52 24 L60 17 L68 24" stroke={accent} strokeWidth="2.1" />
+            <path d="M49 36 L60 28 L71 36" stroke={stroke} strokeWidth="2" opacity="0.85" />
+            <circle cx="60" cy="11" r="2.2" fill="#f8fafc" stroke={accent} strokeWidth="1.6" />
+          </g>
+        ))}
+        {/* Crystalline center */}
+        <circle cx="60" cy="60" r="6" fill="#f8fafc" stroke={accent} strokeWidth="2" />
+      </g>
+    </svg>
+  );
+}
+
+function CrayonSnowflakeFiligreeSvg({
+  className,
+  stroke = '#475569',
+  accent = '#38bdf8',
+}: {
+  className?: string;
+  stroke?: string;
+  accent?: string;
+}) {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" className={className} aria-hidden="true">
+      <g strokeLinecap="round" strokeLinejoin="round">
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <g key={angle} transform={`rotate(${angle} 60 60)`}>
+            {/* Silver frost spear */}
+            <path
+              d="M60 56 L60 15"
+              stroke={stroke}
+              strokeWidth="2.2"
+            />
+            {/* Filigree scroll petals inspired by embossed frost can */}
+            <path
+              d="M60 32 C53 29, 50 23, 54 19"
+              stroke={accent}
+              strokeWidth="1.9"
+            />
+            <path
+              d="M60 32 C67 29, 70 23, 66 19"
+              stroke={accent}
+              strokeWidth="1.9"
+            />
+            <polygon
+              points="60,21 64,27 60,33 56,27"
+              fill="#f1f5f9"
+              fillOpacity="0.82"
+              stroke={stroke}
+              strokeWidth="1.6"
+            />
+          </g>
+        ))}
+        <polygon
+          points="60,46 72,53 72,67 60,74 48,67 48,53"
+          fill="#f8fafc"
+          fillOpacity="0.72"
+          stroke={stroke}
+          strokeWidth="2"
+        />
+        <circle cx="60" cy="60" r="3.2" fill={accent} />
+      </g>
+    </svg>
+  );
+}
+
+function CrayonSnowflakeMiniSvg({
+  className,
+  color = '#0284c7',
+}: {
+  className?: string;
+  color?: string;
+}) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      <g strokeLinecap="round" strokeLinejoin="round">
+        {[0, 60, 120].map((angle) => (
+          <line
+            key={angle}
+            x1="32"
+            y1="8"
+            x2="32"
+            y2="56"
+            stroke={color}
+            strokeWidth="2.2"
+            transform={`rotate(${angle} 32 32)`}
+          />
+        ))}
+        {[0, 60, 120, 180, 240, 300].map((angle) => (
+          <path
+            key={angle}
+            d="M27 16 L32 12 L37 16"
+            stroke={color}
+            strokeWidth="1.8"
+            opacity="0.85"
+            transform={`rotate(${angle} 32 32)`}
+          />
+        ))}
+        <circle cx="32" cy="32" r="4" fill="#f8fafc" stroke={color} strokeWidth="1.8" />
+      </g>
+    </svg>
+  );
+}
+
 export const DoodleBackground: React.FC<DoodleBackgroundProps> = ({ theme }) => {
   return (
     <div
@@ -402,6 +530,52 @@ export const DoodleBackground: React.FC<DoodleBackgroundProps> = ({ theme }) => 
           <CrayonKnittedSockSvg className="absolute top-[14%] left-[56%] hidden w-16 opacity-34 lg:block" />
           <CrayonSparkleSvg className="animate-doodle-twinkle absolute bottom-[34%] left-[3.2%] hidden w-9 opacity-50 lg:block" color="#9a3412" />
           <CrayonSparkleSvg className="absolute top-[24%] right-[16%] hidden w-9 opacity-48 lg:block" color="#b45309" />
+        </>
+      )}
+
+      {theme === 'frost' && (
+        <>
+          <CrayonSnowflakeCrystalSvg
+            className="animate-doodle-a absolute top-24 left-[1.2%] hidden w-30 opacity-52 xl:block xl:w-34"
+            stroke="#64748b"
+            accent="#0284c7"
+          />
+          <CrayonSnowflakeFiligreeSvg
+            className="animate-doodle-b absolute top-22 right-[1.8%] w-22 opacity-44 md:w-28 md:opacity-55"
+            stroke="#64748b"
+            accent="#38bdf8"
+          />
+          <CrayonSnowflakeMiniSvg
+            className="animate-doodle-twinkle absolute top-[45%] left-[1.8%] w-12 opacity-52"
+            color="#0284c7"
+          />
+          <CrayonSnowflakeFiligreeSvg
+            className="animate-doodle-a absolute bottom-20 left-[2%] w-24 opacity-48"
+            stroke="#475569"
+            accent="#0ea5e9"
+          />
+          <CrayonSnowflakeCrystalSvg
+            className="animate-doodle-b absolute bottom-14 right-[1.8%] w-30 opacity-48"
+            stroke="#64748b"
+            accent="#38bdf8"
+          />
+          <CrayonSnowflakeMiniSvg
+            className="animate-doodle-twinkle absolute top-[57%] right-[2.6%] w-13 opacity-55"
+            color="#38bdf8"
+          />
+          <CrayonSnowflakeMiniSvg
+            className="absolute top-[14%] left-[56%] hidden w-14 opacity-36 lg:block"
+            color="#64748b"
+          />
+          <CrayonSnowflakeMiniSvg
+            className="animate-doodle-twinkle absolute bottom-[34%] left-[3%] hidden w-10 opacity-48 lg:block"
+            color="#0ea5e9"
+          />
+          <CrayonSnowflakeCrystalSvg
+            className="absolute top-[22%] right-[15%] hidden w-14 opacity-34 lg:block"
+            stroke="#94a3b8"
+            accent="#38bdf8"
+          />
         </>
       )}
     </div>
