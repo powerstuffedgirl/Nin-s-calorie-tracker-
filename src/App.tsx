@@ -566,6 +566,7 @@ export default function App() {
 
         {activePage === 'home' && (
           <HomePage
+            theme={state.theme}
             selectedDate={selectedDate}
             todayKey={todayKey}
             onChangeDate={(delta) => setSelectedDate((prev) => shiftDateKey(prev, delta))}

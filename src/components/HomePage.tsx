@@ -13,6 +13,7 @@ import {
   MealEntry,
   MealType,
   ProfileSettings,
+  ThemeId,
   WeeklyDayStat,
 } from '../types/tracker';
 import { BEGOVA_CORBA_PRESET, QUICK_BOSNIAN_FAVORITES } from '../data/seedData';
@@ -52,6 +53,7 @@ interface HomePageProps {
   onToggleComposer: (open: boolean) => void;
   aiInputRef?: React.RefObject<HTMLInputElement | null>;
   onOpenProfile?: () => void;
+  theme?: ThemeId;
 }
 
 function MiniSoupBowlIcon() {
@@ -95,6 +97,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onToggleComposer,
   aiInputRef,
   onOpenProfile,
+  theme = 'unicorn',
 }) => {
   const [filterMode, setFilterMode] = useState<'selected' | 'all'>('all');
   const [name, setName] = useState('');
@@ -194,8 +197,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="font-display text-2xl font-bold tracking-tight sm:text-3xl text-balance"
             style={{ color: 'var(--ink-primary)' }}
           >
-            Zdravo,{' '}
-            <span style={{ color: 'var(--brand-title)' }}>{profile.name}</span>
+            {theme === 'frost' ? (
+              <>
+                Hello, <span style={{ color: 'var(--brand-title)' }}>Laurel</span>
+              </>
+            ) : (
+              <>
+                Zdravo,{' '}
+                <span style={{ color: 'var(--brand-title)' }}>{profile.name}</span>
+              </>
+            )}
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
             Type a meal or add a photo for instant AI calorie & macro tracking.
